@@ -19,6 +19,7 @@ from rasterstats.io import (  # todo parse_feature
     window_bounds,
 )
 
+
 data_dir = Path(__file__).parent / "data"
 polygons = data_dir / "polygons.shp"
 raster = data_dir / "slope.tif"

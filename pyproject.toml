@@ -25,16 +25,14 @@ classifiers = [
   "License :: OSI Approved :: BSD License",
   "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
-  "Programming Language :: Python :: 3.9",
-  "Programming Language :: Python :: 3.10",
-  "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
   "Topic :: Utilities",
   "Topic :: Scientific/Engineering :: GIS",
 ]
-requires-python = ">=3.9"
+requires-python = ">=3.12"
 dependencies = [
   "affine",
   "click >7.1, !=8.2.1",
@@ -49,6 +47,8 @@ dependencies = [
 [project.optional-dependencies]
 progress = ["tqdm"]
 fiona = ["fiona; python_version < '3.14'"]
+
+[dependency-groups]
 docs = ["numpydoc", "sphinx", "sphinx-rtd-theme"]
 test = [
   "coverage",
@@ -58,7 +58,12 @@ test = [
   "pytest-cov >=2.2.0",
   "simplejson",
 ]
-dev = ["rasterstats[test,fiona]", "ruff", "twine"]
+dev = [
+  "ruff",
+  "twine",
+  "fiona; python_version < '3.14'",
+  {include-group = "test"},
+]
 
 [project.entry-points."rasterio.rio_plugins"]
 zonalstats = "rasterstats.cli:zonalstats"

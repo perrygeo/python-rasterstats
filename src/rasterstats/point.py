@@ -1,8 +1,7 @@
 from numpy.ma import masked
 from shapely.geometry import shape
-from shapely.ops import transform
 
-from rasterstats.io import DEFAULT_CHUNK_SIZE, Raster, read_features
+from rasterstats.io import DEFAULT_CHUNK_SIZE, Raster, _transform_point, read_features
 
 
 def point_window_unitxy(x, y, affine):
@@ -14,7 +13,7 @@ def point_window_unitxy(x, y, affine):
 
     ((row1, row2), (col1, col2)), (unitx, unity)
     """
-    fcol, frow = ~affine * (x, y)
+    fcol, frow = _transform_point(~affine, (x, y))
     r, c = round(frow), round(fcol)
 
     # The new source window for our 2x2 array
@@ -69,10 +68,6 @@ def geom_xys(geom):
     """Given a shapely geometry,
     generate a flattened series of 2D points as x,y tuples
     """
-    if geom.has_z:
-        # convert to 2D
-        geom = transform(lambda x, y, z=None: (x, y), geom)
-
     if hasattr(geom, "geoms"):
         geoms = geom.geoms
     else:
@@ -84,7 +79,8 @@ def geom_xys(geom):
             for interior in g.interiors:
                 yield from geom_xys(interior)
         else:
-            yield from g.coords
+            # coordinates may include Z or M values; keep only x, y
+            yield from (coord[:2] for coord in g.coords)
 
 
 def point_query(*args, **kwargs):

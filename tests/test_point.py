@@ -4,9 +4,12 @@ import numpy as np
 import pytest
 import rasterio
 from affine import Affine
+import pytest
+import numpy as np
 
 from rasterstats import point_query
 from rasterstats.point import bilinear, geom_xys, point_window_unitxy
+from rasterstats.io import Raster, window_bounds
 
 raster = os.path.join(os.path.dirname(__file__), "data/slope.tif")
 raster_nodata = os.path.join(os.path.dirname(__file__), "data/slope_nodata.tif")
@@ -197,3 +200,19 @@ def test_geom_xys():
 # TODO #  gen_point_query(interpolation="fake")
 # TODO #  gen_point_query(interpolation="bilinear")
 # TODO #  gen_point_query(<features_without_props>)
+
+
+@pytest.mark.filterwarnings("error:Use .*matmul:PendingDeprecationWarning")
+def test_affine_point_operations():
+    transform = Affine(2, 0, 10, 0, -3, 20)
+    assert window_bounds(((1, 3), (1, 4)), transform) == (12, 11, 18, 17)
+
+    with Raster(np.arange(16).reshape(4, 4), affine=transform, nodata=-1) as raster:
+        assert raster.index(14.5, 16.25) == (1, 2)
+        window = raster.read(window=((1, 3), (1, 4)))
+        np.testing.assert_array_equal(window.array, [[5, 6, 7], [9, 10, 11]])
+        assert (window.affine.c, window.affine.f) == (12, 17)
+
+    window, unitxy = point_window_unitxy(14.5, 16.25, transform)
+    assert window == ((0, 2), (1, 3))
+    assert unitxy == pytest.approx((0.75, 0.25))
