@@ -73,19 +73,20 @@ pointquery = "rasterstats.cli:pointquery"
 Documentation = "https://pythonhosted.org/rasterstats/"
 "Source Code" = "https://github.com/perrygeo/python-rasterstats"
 
+[tool.codespell]
+skip = "./docs/_build"
+ignore-regex = "[A-Za-z0-9+/\\\\]{100,}"
+
 [tool.hatch.build.targets.sdist]
 only-include = ["src", "tests"]
+
+[tool.hatch.version]
+path = "src/rasterstats/_version.py"
 
 [tool.pytest.ini_options]
 filterwarnings = ["error", "ignore::UserWarning"]
 testpaths = ["tests"]
 addopts = "--verbose -rf --cov rasterstats --cov-report html"
-
-[tool.setuptools.dynamic]
-version = { attr = "rasterstats._version.__version__" }
-
-[tool.hatch.version]
-path = "src/rasterstats/_version.py"
 
 [tool.ruff.lint]
 select = [

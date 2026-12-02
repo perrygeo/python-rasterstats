@@ -105,7 +105,7 @@ def pointquery(
     Feature Collection.
 
     If the Features are Points, the point geometry is used.
-    For other Feauture types, all of the vertices of the geometry will be queried.
+    For other Feature types, all of the vertices of the geometry will be queried.
     For example, you can provide a linestring and get the profile along the line
     if the vertices are spaced properly.
 

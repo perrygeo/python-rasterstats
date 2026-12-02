@@ -135,7 +135,7 @@ def time_engine(path: Path, engine: str, n: int, layer=0) -> float:
 
 
 def time_zonal_stats(path: Path, engine: str, n: int, layer=0) -> float:
-    """Full e2e test running all stats againts the geotiff.
+    """Full e2e test running all stats against the geotiff.
     Typically 100x slower than just reading the features and discarding them.
     IOW this is NOT typically IO bound for local files.
     """
