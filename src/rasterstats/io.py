@@ -141,7 +141,7 @@ def wrap_geom(geom):
 
 def parse_feature(obj):
     """Given a python object
-    attemp to a GeoJSON-like Feature from it
+    attempt to a GeoJSON-like Feature from it
     """
 
     # object implementing geo_interface

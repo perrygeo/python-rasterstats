@@ -113,7 +113,7 @@ def gen_point_query(
     generate raster values at each vertex of the geometry
 
     For features with point geometry,
-    the values will be a 1D with the index refering to the feature
+    the values will be a 1D with the index referring to the feature
 
     For features with other geometry types,
     it effectively creates a 2D list, such that

@@ -129,7 +129,7 @@
 0.6
 - Added a `percentile_q` statistic to calculate the qth percentile for each feature.
 - Removed undocumented rasterstats script (may be replaced with more robust CLI tool by 1.0)
-- Optional support for outputing "mini-rasters": the clipped, masked numpy array for each feature. (thanks to @ozak again!)
+- Optional support for outputting "mini-rasters": the clipped, masked numpy array for each feature. (thanks to @ozak again!)
 - Support for dynamically adding third-party stats functions - which take a masked array and return a scalar value. (thanks to @ozak)
 - Additional examples and ipython notebooks in docs
 
@@ -147,7 +147,7 @@
 - Add optional "all_touched" rasterization strategy whereby all pixels that touch a geometry are considered (thanks @ozak)
 
 0.3.4
-- Gaurd against touching (but not overlapping) polygons. Fixes #27... thanks @engelmannjens
+- Guard against touching (but not overlapping) polygons. Fixes #27... thanks @engelmannjens
 
 0.3.3
 - Create in-memory layer with proper spatial reference object
