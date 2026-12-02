@@ -1,3 +1,14 @@
+0.22.0
+- Fix point queries with NaN nodata on numpy arrays #319
+- Return zero `nodata`/`nan` counts when a zone selects no pixels #322
+- Use the supported Affine operator for raster coordinates (`@` on Affine 3, `*` on Affine 2) #323
+- Don't use shapely transform API, instead slices to get 2D geometry. #325
+- Drop Python 3.9-3.11, support 3.12-3.15 #325
+- Don't install fiona on 3.14+ #315
+- Move docs, test, and dev extras to PEP 735 dependency-groups #316
+- Improve license metadata (PEP 639) #326
+- Fix typos #327
+
 0.21.0
 - Replace fiona with pyogrio as the default vector io engine #314
     - Binary wheel support for python 3.14
