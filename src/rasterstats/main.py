@@ -262,8 +262,8 @@ def gen_zonal_stats(
                     except AttributeError:
                         pixel_count = dict(
                             zip(
-                                [np.asscalar(k) for k in keys],
-                                [np.asscalar(c) for c in counts],
+                                [k.items() for k in keys],
+                                [c.items() for c in counts],
                             )
                         )
 

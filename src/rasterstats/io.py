@@ -8,6 +8,7 @@ from os import PathLike
 
 import numpy as np
 import pyogrio
+import pyogrio.errors
 import pyogrio.raw
 import rasterio
 import shapely
@@ -461,7 +462,7 @@ class Raster:
     def __enter__(self):
         return self
 
-    def __exit__(self, *args):
+    def __exit__(self, *_args):
         if self.src is not None:
             # close the rasterio reader
             self.src.close()
