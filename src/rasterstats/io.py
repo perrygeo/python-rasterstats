@@ -454,7 +454,11 @@ class Raster:
                     )
 
             new_array = self.src.read(
-                self.band, window=win, boundless=boundless, masked=masked
+                self.band,
+                window=win,
+                boundless=boundless,
+                masked=masked,
+                fill_value=nodata,
             )
 
         return Raster(new_array, new_affine, nodata)
