@@ -1,3 +1,8 @@
+0.23.0
+- Address diagnostics from `ty` type checker (#329)
+- Treat cells outside a nodata-less raster as nodata (#330)
+- Remove redundant try except (#331)
+
 0.22.0
 - Fix point queries with NaN nodata on numpy arrays #319
 - Return zero `nodata`/`nan` counts when a zone selects no pixels #322
