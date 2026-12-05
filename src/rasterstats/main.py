@@ -255,17 +255,9 @@ def gen_zonal_stats(
             else:
                 if run_count:
                     keys, counts = np.unique(masked.compressed(), return_counts=True)
-                    try:
-                        pixel_count = dict(
-                            zip([k.item() for k in keys], [c.item() for c in counts])
-                        )
-                    except AttributeError:
-                        pixel_count = dict(
-                            zip(
-                                [k.items() for k in keys],
-                                [c.items() for c in counts],
-                            )
-                        )
+                    pixel_count = dict(
+                        zip([k.item() for k in keys], [c.item() for c in counts])
+                    )
 
                 if categorical:
                     feature_stats = dict(pixel_count)
