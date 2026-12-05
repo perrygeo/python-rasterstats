@@ -692,3 +692,29 @@ def test_empty_rasterization_geojson_extra_stats():
         "nan": 0,
         "selected": 0,
     }
+
+
+@pytest.mark.parametrize("use_file", [False, True])
+def test_partial_overlap_without_nodata(tmp_path, use_file):
+    # Cells outside the raster extent are nodata, even when the raster has none.
+    transform = Affine(1, 0, 0, 0, -1, 3)
+    array = np.arange(1, 10, dtype="float32").reshape(3, 3)
+    source = array
+    if use_file:
+        source = tmp_path / "no_nodata.tif"
+        with rasterio.open(
+            source,
+            "w",
+            driver="GTiff",
+            height=3,
+            width=3,
+            count=1,
+            dtype=array.dtype,
+            transform=transform,
+        ) as dataset:
+            dataset.write(array, 1)
+
+    # Covers the last raster column (3, 6, 9) and one column beyond the extent.
+    polygon = Polygon([(2, 0), (4, 0), (4, 3), (2, 3)])
+    stats = zonal_stats(polygon, source, affine=transform, stats="count min sum")
+    assert stats == [{"count": 3, "min": 3.0, "sum": 18.0}]
