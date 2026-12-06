@@ -56,6 +56,7 @@ test = [
   "pyshp >=1.1.4",
   "pytest >=4.6",
   "pytest-cov >=2.2.0",
+  "pytest-xdist",
   "simplejson",
 ]
 dev = [
@@ -86,7 +87,7 @@ path = "src/rasterstats/_version.py"
 [tool.pytest.ini_options]
 filterwarnings = ["error", "ignore::UserWarning"]
 testpaths = ["tests"]
-addopts = "--verbose -rf --cov rasterstats --cov-report html"
+addopts = "--verbose -rf --cov rasterstats --cov-report html -n auto"
 
 [tool.ruff.lint]
 select = [
