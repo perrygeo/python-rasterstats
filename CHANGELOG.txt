@@ -1,3 +1,6 @@
+Unreleased
+- Test with pytest-xdist (#333)
+
 0.23.0
 - Address diagnostics from `ty` type checker (#329)
 - Treat cells outside a nodata-less raster as nodata (#330)
