@@ -297,6 +297,8 @@ def boundless_array(arr, window, nodata, masked=False):
     # create an array of nodata values
     out = np.empty(shape=window_shape, dtype=arr.dtype)
     out[:] = nodata
+    if np.ma.isMaskedArray(arr):
+        out = np.ma.array(out, mask=np.zeros(window_shape, dtype=bool))
 
     # Fill with data where overlapping
     nr_start = olr_start - wr_start
@@ -313,8 +315,9 @@ def boundless_array(arr, window, nodata, masked=False):
         ]
 
     if masked:
-        mask = np.isnan(out) if nodata != nodata else out == nodata
-        out = np.ma.MaskedArray(out, mask=mask)
+        raw = np.ma.getdata(out)
+        is_nodata = np.isnan(raw) if nodata != nodata else raw == nodata
+        out = np.ma.MaskedArray(out, mask=(np.ma.getmaskarray(out) | is_nodata))
 
     return out
 

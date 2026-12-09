@@ -225,7 +225,10 @@ def gen_zonal_stats(
 
             # Mask the source data array
             # mask everything that is not a valid value or not within our geom
-            masked = np.ma.MaskedArray(fsrc.array, mask=(isnodata | ~rv_array))
+            source_mask = np.ma.getmaskarray(fsrc.array)
+            masked = np.ma.MaskedArray(
+                fsrc.array, mask=(source_mask | isnodata | ~rv_array)
+            )
 
             # If we're on 64 bit platform and the array is an integer type
             # make sure we cast to 64 bit to avoid overflow for certain numpy ops
@@ -304,7 +307,9 @@ def gen_zonal_stats(
                     feature_stats[pctile] = float(np.percentile(pctarr, q))
 
             if "nodata" in stats or "nan" in stats:
-                featmasked = np.ma.MaskedArray(fsrc.array, mask=(~rv_array))
+                featmasked = np.ma.MaskedArray(
+                    fsrc.array, mask=(source_mask | ~rv_array)
+                )
 
                 if "nodata" in stats:
                     feature_stats["nodata"] = float(
