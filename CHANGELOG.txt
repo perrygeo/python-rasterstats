@@ -1,5 +1,6 @@
 Unreleased
 - Test with pytest-xdist (#333)
+- Fix padding for integer rasters that cannot hold the nodata value, e.g. uint8 without nodata (#335)
 
 0.23.0
 - Address diagnostics from `ty` type checker (#329)

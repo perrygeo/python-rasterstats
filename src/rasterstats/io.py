@@ -271,6 +271,14 @@ def beyond_extent(window, shape):
     return wr_start < 0 or wc_start < 0 or wr_stop > shape[0] or wc_stop > shape[1]
 
 
+def _holds(dtype, nodata):
+    """Checks if an array of this dtype can store the nodata value"""
+    if dtype.kind not in "iu" or nodata != nodata:
+        return True
+    info = np.iinfo(dtype)
+    return info.min <= nodata <= info.max
+
+
 def boundless_array(arr, window, nodata, masked=False):
     dim3 = False
     if len(arr.shape) == 3:
@@ -294,9 +302,15 @@ def boundless_array(arr, window, nodata, masked=False):
     else:
         window_shape = (wr_stop - wr_start, wc_stop - wc_start)
 
-    # create an array of nodata values
-    out = np.empty(shape=window_shape, dtype=arr.dtype)
-    out[:] = nodata
+    # create an array of nodata values, using a wider dtype if padding needs it
+    dtype, fill = arr.dtype, nodata
+    if not _holds(dtype, nodata):
+        if beyond_extent(window, arr.shape[-2:]):
+            dtype = np.result_type(dtype, np.min_scalar_type(nodata))
+        else:
+            fill = 0  # every cell is overwritten below
+    out = np.empty(shape=window_shape, dtype=dtype)
+    out[:] = fill
     if np.ma.isMaskedArray(arr):
         out = np.ma.array(out, mask=np.zeros(window_shape, dtype=bool))
 
@@ -456,13 +470,25 @@ class Raster:
                         "Setting masked to True because dataset mask has been detected"
                     )
 
+            # nodata outside the dtype's range can't be used as a fill value
+            fits = _holds(np.dtype(self.src.dtypes[self.band - 1]), nodata)
             new_array = self.src.read(
                 self.band,
                 window=win,
                 boundless=boundless,
                 masked=masked,
-                fill_value=nodata,
+                fill_value=nodata if fits else None,
             )
+            if not fits and beyond_extent(win, self.shape):
+                outside = boundless_array(
+                    np.broadcast_to(False, self.shape), window=win, nodata=True
+                )
+                new_array = new_array.astype(
+                    np.result_type(new_array.dtype, np.min_scalar_type(nodata))
+                )
+                np.ma.getdata(new_array)[outside] = nodata
+                if masked:
+                    new_array = np.ma.masked_where(outside, new_array)
 
         return Raster(new_array, new_affine, nodata)
 
