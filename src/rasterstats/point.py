@@ -1,3 +1,5 @@
+from copy import copy
+
 from numpy.ma import masked
 from shapely.geometry import shape
 
@@ -210,9 +212,12 @@ def gen_point_query(
                 vals = vals[0]  # flatten single-element lists
 
             if geojson_out:
-                if "properties" not in feat:
-                    feat["properties"] = {}
-                feat["properties"][property_name] = vals
+                # copy, the feature may belong to the caller
+                feat = copy(feat)
+                feat["properties"] = {
+                    **(feat.get("properties") or {}),
+                    property_name: vals,
+                }
                 yield feat
             else:
                 yield vals

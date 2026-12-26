@@ -559,6 +559,21 @@ def test_geojson_out_with_no_properties():
     assert stats[0]["properties"]["mean"] == 34
 
 
+@pytest.mark.parametrize("properties", [{"name": "a"}, None])
+def test_geojson_out_keeps_input(properties):
+    original = {**properties} if properties else None
+    geometry = Polygon([[0, 0], [0, 2], [2, 2], [2, 0]]).__geo_interface__
+    feature = {"type": "Feature", "properties": properties, "geometry": geometry}
+    collection = {"type": "FeatureCollection", "features": [feature]}
+    kwargs = dict(affine=Affine(1, 0, 0, 0, -1, 2), stats="mean", geojson_out=True)
+
+    first = zonal_stats(collection, np.full((2, 2), 1.0), **kwargs)
+    second = zonal_stats(collection, np.full((2, 2), 20.0), **kwargs)
+    assert first[0]["properties"] == {**(original or {}), "mean": 1.0}
+    assert second[0]["properties"] == {**(original or {}), "mean": 20.0}
+    assert feature["properties"] == original
+
+
 # remove when copy_properties alias is removed
 def test_copy_properties_warn():
     polygons = data_dir / "polygons.shp"
