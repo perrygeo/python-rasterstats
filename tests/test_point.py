@@ -131,6 +131,18 @@ def test_point_query_geojson():
         assert round(feature["properties"]["TEST"]) == 74
 
 
+@pytest.mark.parametrize("properties", [{"name": "a"}, None])
+def test_point_query_geojson_keeps_input(properties):
+    original = {**properties} if properties else None
+    geometry = {"type": "Point", "coordinates": [245309, 1000064]}
+    feature = {"type": "Feature", "properties": properties, "geometry": geometry}
+    collection = {"type": "FeatureCollection", "features": [feature]}
+    result = point_query(collection, raster, interpolate="nearest", geojson_out=True)
+    value = point_query(collection, raster, interpolate="nearest")[0]
+    assert result[0]["properties"] == {**(original or {}), "value": value}
+    assert feature["properties"] == original
+
+
 def test_point_query_nodata():
     # all nodata, on the grid
     point = "POINT(245309 1000308)"
