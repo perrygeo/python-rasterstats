@@ -290,7 +290,7 @@ def test_add_stats():
     polygons = data_dir / "polygons.shp"
 
     def mymean(x):
-        return np.ma.mean(x)
+        return np.ma.mean(x, dtype=np.float64)
 
     stats = zonal_stats(polygons, raster, add_stats={"mymean": mymean})
     for i in range(len(stats)):
@@ -301,7 +301,7 @@ def test_add_stats_prop():
     polygons = data_dir / "polygons.shp"
 
     def mymean_prop(x, prop):
-        return np.ma.mean(x) * prop["id"]
+        return np.ma.mean(x, dtype=np.float64) * prop["id"]
 
     stats = zonal_stats(polygons, raster, add_stats={"mymean_prop": mymean_prop})
     for i in range(len(stats)):
@@ -314,7 +314,7 @@ def test_add_stats_prop_and_array():
     def mymean_prop_and_array(x, prop, rv_array):
         # confirm that the object exists and is accessible.
         assert rv_array is not None
-        return np.ma.mean(x) * prop["id"]
+        return np.ma.mean(x, dtype=np.float64) * prop["id"]
 
     stats = zonal_stats(
         polygons, raster, add_stats={"mymean_prop_and_array": mymean_prop_and_array}
@@ -355,6 +355,23 @@ def test_zone_func_has_return():
     assert stats[0]["max"] == 1
     assert stats[0]["min"] == 1
     assert stats[0]["mean"] == 1
+
+
+def test_zone_func_changes_dtype():
+    # Scaling integer pixels produces fractions that an integer sum would lose.
+    array = np.array([[1, 2], [3, -1]], dtype="int16")
+    polygon = Polygon([(0, 0), (0, 2), (2, 2), (2, 0)])
+    stats = zonal_stats(
+        polygon,
+        array,
+        affine=Affine(1, 0, 0, 0, -1, 2),
+        nodata=-1,
+        zone_func=lambda zone: zone / 10,
+        stats="mean sum",
+    )[0]
+
+    assert stats["mean"] == pytest.approx(0.2)
+    assert stats["sum"] == pytest.approx(0.6)
 
 
 def test_zone_func_good():
@@ -620,8 +637,25 @@ def test_geodataframe_zonal():
 
 # TODO #  gen_zonal_stats(<features_without_props>)
 # TODO #  gen_zonal_stats(stats=nodata)
-# TODO #  gen_zonal_stats(<raster with non-integer dtype>)
 # TODO #  gen_zonal_stats(transform AND affine>)
+
+
+def test_float32_accumulation():
+    # Each pixel is finite, but their sum exceeds the float32 range.
+    array = np.array([[2e38, 1e38], [1e38, -999]], dtype="float32")
+    polygon = Polygon([(0, 0), (0, 2), (2, 2), (2, 0)])
+    stats = zonal_stats(
+        polygon,
+        array,
+        affine=Affine(1, 0, 0, 0, -1, 2),
+        nodata=-999,
+        stats="mean sum std",
+    )[0]
+
+    valid = array[array != -999].astype("float64")
+    assert stats["mean"] == pytest.approx(valid.mean())
+    assert stats["sum"] == pytest.approx(valid.sum())
+    assert stats["std"] == pytest.approx(valid.std())
 
 
 @pytest.mark.parametrize("use_file", [False, True])
