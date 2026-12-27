@@ -228,6 +228,30 @@ def test_no_overlap():
         assert res["count"] == 0
 
 
+def test_disjoint_zone_skips_read(monkeypatch):
+    def unexpected_read(*args, **kwargs):
+        pytest.fail("A disjoint zone does not need a raster window")
+
+    monkeypatch.setattr("rasterstats.main.Raster.read", unexpected_read)
+    polygons = data_dir / "polygons_no_overlap.shp"
+    with pytest.warns(UserWarning, match="Geometry does not overlap with raster"):
+        result = zonal_stats(polygons, raster, stats="count mean sum", prefix="z_")
+    assert result
+    assert all(row == {"z_count": 0, "z_mean": None, "z_sum": None} for row in result)
+
+
+def test_disjoint_zone_pixel_stats():
+    array = np.arange(9).reshape(3, 3)
+    transform = Affine(1, 0, 0, 0, -1, 3)
+    polygon = Polygon([(3, 0), (5, 0), (5, 2), (3, 2)])
+    result = zonal_stats(
+        polygon, array, affine=transform, nodata=-1, stats="count nodata nan"
+    )
+    assert result == [{"count": 0, "nodata": 4, "nan": 0}]
+    with pytest.raises(ValueError, match="boundless reads are disabled"):
+        zonal_stats(polygon, array, affine=transform, boundless=False)
+
+
 def test_all_touched():
     polygons = data_dir / "polygons.shp"
     stats = zonal_stats(polygons, raster, all_touched=True)
