@@ -1,6 +1,6 @@
 Unreleased
 - Test with pytest-xdist (#333)
-- Add up pixel counts when `category_map` gives several raster values the same name
+- Add up pixel counts when `category_map` gives several raster values the same name (#342)
 
 0.23.0
 - Address diagnostics from `ty` type checker (#329)
