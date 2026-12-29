@@ -69,18 +69,15 @@ def geom_xys(geom):
     generate a flattened series of 2D points as x,y tuples
     """
     if hasattr(geom, "geoms"):
-        geoms = geom.geoms
+        for part in geom.geoms:
+            yield from geom_xys(part)
+    elif hasattr(geom, "exterior"):
+        yield from geom_xys(geom.exterior)
+        for interior in geom.interiors:
+            yield from geom_xys(interior)
     else:
-        geoms = [geom]
-
-    for g in geoms:
-        if hasattr(g, "exterior"):
-            yield from geom_xys(g.exterior)
-            for interior in g.interiors:
-                yield from geom_xys(interior)
-        else:
-            # coordinates may include Z or M values; keep only x, y
-            yield from (coord[:2] for coord in g.coords)
+        # coordinates may include Z or M values; keep only x, y
+        yield from (coord[:2] for coord in geom.coords)
 
 
 def point_query(*args, **kwargs):

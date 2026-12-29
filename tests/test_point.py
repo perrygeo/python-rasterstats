@@ -153,6 +153,28 @@ def test_point_query_nodata():
     assert round(val) == 43
 
 
+def test_point_query_collection_with_multipart_geometry():
+    feature = {
+        "type": "Feature",
+        "properties": {},
+        "geometry": {
+            "type": "GeometryCollection",
+            "geometries": [
+                {"type": "Point", "coordinates": [1.5, 0.5]},
+                {"type": "MultiPoint", "coordinates": [[0.5, 1.5], [1.5, 1.5]]},
+            ],
+        },
+    }
+    values = point_query(
+        feature,
+        np.array([[1, 2], [3, 4]]),
+        affine=Affine(1, 0, 0, 0, -1, 2),
+        nodata=-1,
+        interpolate="nearest",
+    )
+    assert values == [[4, 1, 2]]
+
+
 def test_geom_xys():
     from shapely.geometry import (
         LineString,
