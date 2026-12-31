@@ -1,6 +1,10 @@
 Unreleased
 - Test with pytest-xdist (#333)
+- Respect masked array pixels in zonal_stats (#334)
+- Fix zonal_stats behavior for non-square pixels (#336)
+- Don't mutate input features dict whith geojson_out (#338)
 - Add up pixel counts when `category_map` gives several raster values the same name (#342)
+
 
 0.23.0
 - Address diagnostics from `ty` type checker (#329)
