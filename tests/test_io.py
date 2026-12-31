@@ -5,8 +5,9 @@ import numpy as np
 import pyogrio
 import pytest
 import rasterio
-from shapely.geometry import shape
+from shapely.geometry import box, shape
 
+from rasterstats import zonal_stats
 from rasterstats.io import (  # todo parse_feature
     Raster,
     _is_vector_file,
@@ -614,6 +615,28 @@ def test_feature_generator_engines(tmp_path):
     assert json.loads(json.dumps(default_results)) == json.loads(
         json.dumps(fiona_results)
     )
+
+
+@pytest.mark.parametrize("dtype", ["uint8", "int8", "uint16", "uint32"])
+def test_zonal_stats_dtype_cannot_hold_default_nodata(tmp_path, dtype):
+    values = np.array([[0, 1], [2, 100]], dtype=dtype)
+    transform = rasterio.Affine(1, 0, 0, 0, -1, 2)
+    path = tmp_path / "raster.tif"
+    profile = dict(driver="GTiff", width=2, height=2, count=1, dtype=dtype)
+    with rasterio.open(path, "w", transform=transform, **profile) as dst:
+        dst.write(values, 1)
+
+    for data, kwargs in [(values, {"affine": transform}), (path, {})]:
+        for zone in [box(0, 0, 2, 2), box(-1, -1, 3, 3)]:
+            stats = zonal_stats(zone, data, stats="count min sum", **kwargs)
+            assert stats == [{"count": 4, "min": 0, "sum": 103}]
+
+        with Raster(data, **kwargs) as rast:
+            inside = rast.read(window=((0, 2), (0, 2)), masked=True)
+            assert inside.array.dtype == dtype
+            padded = rast.read(window=((-1, 3), (-1, 3)), masked=True)
+            assert padded.array.count() == 4
+            assert padded.array.sum() == 103
 
 
 # TODO # io.parse_features on a feature-only geo_interface
