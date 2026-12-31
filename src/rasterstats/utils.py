@@ -130,7 +130,7 @@ def boxify_points(geom, rast):
     if "Point" not in geom.geom_type:
         raise ValueError("Points or multipoints only")
 
-    buff = -0.01 * abs(min(rast.affine.a, rast.affine.e))
+    buff = -0.01 * min(abs(rast.affine.a), abs(rast.affine.e))
 
     if geom.geom_type == "Point":
         pts = [geom]

@@ -92,6 +92,14 @@ def test_points_categorical():
     assert stats[1][2.0] == 1
 
 
+def test_points_tall_pixels():
+    # pixels much taller than wide, e.g. a distance/time section
+    arr = np.arange(8, dtype="float64").reshape(2, 4)
+    affine = Affine(1, 0, 0, 0, -100, 200)
+    stats = zonal_stats("POINT(2.5 50)", arr, affine=affine, nodata=-999)
+    assert stats == [{"count": 1, "min": 6.0, "max": 6.0, "mean": 6.0}]
+
+
 def test_lines():
     lines = data_dir / "lines.shp"
     stats = zonal_stats(lines, raster)
