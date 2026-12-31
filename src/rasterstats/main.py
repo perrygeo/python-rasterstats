@@ -1,6 +1,7 @@
 import inspect
 import sys
 import warnings
+from copy import copy
 
 import numpy as np
 from affine import Affine
@@ -349,10 +350,9 @@ def gen_zonal_stats(
                 feature_stats = prefixed_feature_stats
 
             if geojson_out:
-                for key, val in feature_stats.items():
-                    if "properties" not in feat:
-                        feat["properties"] = {}
-                    feat["properties"][key] = val
+                # copy, the feature may belong to the caller
+                feat = copy(feat)
+                feat["properties"] = {**(feat.get("properties") or {}), **feature_stats}
                 yield feat
             else:
                 yield feature_stats
