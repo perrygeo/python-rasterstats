@@ -5,6 +5,7 @@ Unreleased
 - Fix zonal_stats behavior for non-square pixels (#336)
 - Don't mutate input features dict whith geojson_out (#338)
 - Add up pixel counts when `category_map` gives several raster values the same name (#342)
+- Add properties_out to return zonal statistics with input properties and no geometry (#271)
 
 
 0.23.0

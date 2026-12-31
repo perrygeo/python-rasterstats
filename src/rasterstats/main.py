@@ -75,6 +75,7 @@ def gen_zonal_stats(
     boundless=True,
     engine=None,
     chunk_size=DEFAULT_CHUNK_SIZE,
+    properties_out=False,
     **kwargs,
 ):
     """Zonal statistics of raster values aggregated to vector geometries.
@@ -162,15 +163,25 @@ def gen_zonal_stats(
         Has no effect when ``engine='fiona'`` or when ``vectors`` is not a
         file path.
 
+    properties_out: boolean
+        Include the original feature properties alongside the statistics
+        without returning the geometry (default: False). Statistics replace
+        properties with the same name. Use ``prefix`` to avoid collisions.
+        Cannot be combined with ``geojson_out``.
+
     Returns
     -------
     generator of dicts (if geojson_out is False)
         Each item corresponds to a single vector feature and
-        contains keys for each of the specified stats.
+        contains the requested stats and, if ``properties_out`` is True,
+        the original feature properties.
 
     generator of geojson features (if geojson_out is True)
         GeoJSON-like Feature as python dict
     """
+    if geojson_out and properties_out:
+        raise ValueError("geojson_out and properties_out are mutually exclusive")
+
     stats, run_count = check_stats(stats, categorical)
 
     # Handle 1.0 deprecations
@@ -352,10 +363,13 @@ def gen_zonal_stats(
                     prefixed_feature_stats[newkey] = val
                 feature_stats = prefixed_feature_stats
 
+            if geojson_out or properties_out:
+                feature_stats = {**(feat.get("properties") or {}), **feature_stats}
+
             if geojson_out:
                 # copy, the feature may belong to the caller
                 feat = copy(feat)
-                feat["properties"] = {**(feat.get("properties") or {}), **feature_stats}
+                feat["properties"] = feature_stats
                 yield feat
             else:
                 yield feature_stats
