@@ -111,7 +111,12 @@ def remap_categories(category_map, stats):
         except KeyError:
             return k
 
-    return {lookup(category_map, k): v for k, v in stats.items()}
+    remapped = {}
+    for k, v in stats.items():
+        name = lookup(category_map, k)
+        # several raster values can share a category name
+        remapped[name] = remapped.get(name, 0) + v
+    return remapped
 
 
 def key_assoc_val(d, func):

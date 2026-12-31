@@ -153,6 +153,21 @@ def test_categorical_map():
     assert "cat5" in stats[1]
 
 
+def test_categorical_map_shared_name():
+    # Pixels of every raster value mapped to the same name are counted together
+    array = np.array([[41, 41, 41, 41], [42, 42, 42, 43], [43, 11, 11, 21]])
+    polygon = Polygon([(0, 0), (4, 0), (4, 3), (0, 3)])
+    stats = zonal_stats(
+        polygon,
+        array,
+        affine=Affine(1, 0, 0, 0, -1, 3),
+        nodata=0,
+        categorical=True,
+        category_map={41: "forest", 42: "forest", 43: "forest", 11: "water"},
+    )
+    assert stats == [{"forest": 9, "water": 2, 21: 1}]
+
+
 def test_specify_stats_list():
     polygons = data_dir / "polygons.shp"
     stats = zonal_stats(polygons, raster, stats=["min", "max"])
