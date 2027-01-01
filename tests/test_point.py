@@ -167,6 +167,7 @@ def test_point_query_nodata():
 
 def test_geom_xys():
     from shapely.geometry import (
+        GeometryCollection,
         LineString,
         MultiLineString,
         MultiPoint,
@@ -207,6 +208,33 @@ def test_geom_xys():
 
     mpt3d = MultiPoint([(0, 0, 1), (1, 1, 2)])
     assert list(geom_xys(mpt3d)) == [(0, 0), (1, 1)]
+
+    collection = GeometryCollection([Point(0, 0), MultiPoint([(1, 1), (2, 2)])])
+    assert list(geom_xys(collection)) == [(0, 0), (1, 1), (2, 2)]
+
+    nested = GeometryCollection([GeometryCollection([MultiPoint([(3, 3)])])])
+    assert list(geom_xys(nested)) == [(3, 3)]
+
+
+def test_point_query_geometry_collection():
+    data = np.array([[1, 2], [3, 4]])
+    feature = {
+        "type": "Feature",
+        "properties": {},
+        "geometry": {
+            "type": "GeometryCollection",
+            "geometries": [
+                {"type": "Point", "coordinates": [0.5, 1.5]},
+                {
+                    "type": "MultiPoint",
+                    "coordinates": [[1.5, 1.5], [0.5, 0.5]],
+                },
+            ],
+        },
+    }
+    assert point_query(
+        [feature], data, affine=Affine(1, 0, 0, 0, -1, 2), interpolate="nearest"
+    ) == [[1, 2, 3]]
 
 
 # TODO #  gen_point_query(interpolation="fake")
