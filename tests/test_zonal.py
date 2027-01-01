@@ -9,7 +9,7 @@ import simplejson
 from affine import Affine
 from shapely.geometry import Polygon
 
-from rasterstats import raster_stats, zonal_stats
+from rasterstats import gen_zonal_stats, raster_stats, zonal_stats
 from rasterstats.io import read_featurecollection, read_features
 from rasterstats.utils import VALID_STATS
 
@@ -581,6 +581,49 @@ def test_geojson_out():
         assert feature["type"] == "Feature"
         assert "id" in feature["properties"]  # from orig
         assert "count" in feature["properties"]  # from zonal stats
+
+
+def test_properties_out():
+    polygons = data_dir / "polygons.shp"
+    rows = zonal_stats(polygons, raster, stats="count", properties_out=True)
+    assert rows == [{"id": 1, "count": 75}, {"id": 2, "count": 50}]
+
+
+def test_properties_out_no_overlap():
+    polygons = data_dir / "polygons_no_overlap.shp"
+    rows = zonal_stats(polygons, raster, stats="count", properties_out=True)
+    assert rows == [{"id": i, "count": 0} for i in range(9)]
+
+
+@pytest.mark.parametrize(
+    "properties, prefix, expected",
+    [
+        (None, None, {"count": 4}),
+        ({"name": "a", "count": 42}, None, {"name": "a", "count": 4}),
+        ({"count": 42}, "zone_", {"count": 42, "zone_count": 4}),
+    ],
+)
+def test_properties_out_keeps_input(properties, prefix, expected):
+    geometry = Polygon([[0, 0], [0, 2], [2, 2], [2, 0]]).__geo_interface__
+    feature = {"type": "Feature", "properties": properties, "geometry": geometry}
+    original = dict(properties) if properties else None
+    rows = gen_zonal_stats(
+        [feature],
+        np.ones((2, 2)),
+        affine=Affine(1, 0, 0, 0, -1, 2),
+        stats="count",
+        prefix=prefix,
+        properties_out=True,
+    )
+    assert list(rows) == [expected]
+    assert feature["properties"] == original
+
+
+def test_conflicting_output_options():
+    with pytest.raises(ValueError, match="geojson_out and properties_out"):
+        zonal_stats(
+            data_dir / "polygons.shp", raster, geojson_out=True, properties_out=True
+        )
 
 
 # do not think this is actually testing the line i wanted it to
