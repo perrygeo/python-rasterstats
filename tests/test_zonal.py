@@ -739,6 +739,28 @@ def test_float32_accumulation():
     assert stats["std"] == pytest.approx(valid.std())
 
 
+@pytest.mark.parametrize(
+    ("stat", "values", "expected"),
+    [
+        ("median", [2e38, 2e38], 2e38),
+        ("percentile_25", [-2e38, 2e38], -1e38),
+    ],
+)
+def test_float32_quantiles(stat, values, expected):
+    # The middle pair's sum (median) or difference (percentile) exceeds float32.
+    array = np.array([values, [-999, -999]], dtype="float32")
+    polygon = Polygon([(0, 0), (0, 2), (2, 2), (2, 0)])
+    stats = zonal_stats(
+        polygon,
+        array,
+        affine=Affine(1, 0, 0, 0, -1, 2),
+        nodata=-999,
+        stats=stat,
+    )[0]
+
+    assert stats[stat] == pytest.approx(expected)
+
+
 @pytest.mark.parametrize("use_file", [False, True])
 @pytest.mark.parametrize("has_nan", [False, True])
 @pytest.mark.filterwarnings(

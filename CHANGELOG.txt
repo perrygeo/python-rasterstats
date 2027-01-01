@@ -1,5 +1,6 @@
 Unreleased
 - Avoid float32 overflow in zonal mean, sum and standard deviation (#215)
+- Avoid float32 overflow in zonal medians and percentiles
 - Test with pytest-xdist (#333)
 - Respect masked array pixels in zonal_stats (#334)
 - Fix zonal_stats behavior for non-square pixels (#336)

@@ -298,7 +298,10 @@ def gen_zonal_stats(
                 if "std" in stats:
                     feature_stats["std"] = float(masked.std(dtype=float_dtype))
                 if "median" in stats:
-                    feature_stats["median"] = float(np.median(masked.compressed()))
+                    # Median averages the middle pair for an even number of pixels.
+                    feature_stats["median"] = float(
+                        np.median(np.asarray(masked.compressed(), float_dtype))
+                    )
                 if "majority" in stats:
                     feature_stats["majority"] = float(key_assoc_val(pixel_count, max))
                 if "minority" in stats:
@@ -318,8 +321,10 @@ def gen_zonal_stats(
 
                 for pctile in [s for s in stats if s.startswith("percentile_")]:
                     q = get_percentile(pctile)
-                    pctarr = masked.compressed()
-                    feature_stats[pctile] = float(np.percentile(pctarr, q))
+                    # Linear interpolation subtracts adjacent pixel values.
+                    feature_stats[pctile] = float(
+                        np.percentile(np.asarray(masked.compressed(), float_dtype), q)
+                    )
 
             if "nodata" in stats or "nan" in stats:
                 featmasked = np.ma.MaskedArray(
