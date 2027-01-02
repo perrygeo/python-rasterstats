@@ -9,7 +9,7 @@ import simplejson
 from affine import Affine
 from shapely.geometry import Polygon
 
-from rasterstats import raster_stats, zonal_stats
+from rasterstats import gen_zonal_stats, raster_stats, zonal_stats
 from rasterstats.io import read_featurecollection, read_features
 from rasterstats.utils import VALID_STATS
 
@@ -92,6 +92,14 @@ def test_points_categorical():
     assert stats[1][2.0] == 1
 
 
+def test_points_tall_pixels():
+    # pixels much taller than wide, e.g. a distance/time section
+    arr = np.arange(8, dtype="float64").reshape(2, 4)
+    affine = Affine(1, 0, 0, 0, -100, 200)
+    stats = zonal_stats("POINT(2.5 50)", arr, affine=affine, nodata=-999)
+    assert stats == [{"count": 1, "min": 6.0, "max": 6.0, "mean": 6.0}]
+
+
 def test_lines():
     lines = data_dir / "lines.shp"
     stats = zonal_stats(lines, raster)
@@ -143,6 +151,21 @@ def test_categorical_map():
     assert stats[0][1.0] == 75
     assert 5.0 not in stats[1]
     assert "cat5" in stats[1]
+
+
+def test_categorical_map_shared_name():
+    # Pixels of every raster value mapped to the same name are counted together
+    array = np.array([[41, 41, 41, 41], [42, 42, 42, 43], [43, 11, 11, 21]])
+    polygon = Polygon([(0, 0), (4, 0), (4, 3), (0, 3)])
+    stats = zonal_stats(
+        polygon,
+        array,
+        affine=Affine(1, 0, 0, 0, -1, 3),
+        nodata=0,
+        categorical=True,
+        category_map={41: "forest", 42: "forest", 43: "forest", 11: "water"},
+    )
+    assert stats == [{"forest": 9, "water": 2, 21: 1}]
 
 
 def test_specify_stats_list():
@@ -240,6 +263,28 @@ def test_disjoint_zone_skips_read(monkeypatch):
     assert all(row == {"z_count": 0, "z_mean": None, "z_sum": None} for row in result)
 
 
+def test_disjoint_zone_properties_out():
+    feature = {
+        "type": "Feature",
+        "properties": {"name": "a", "count": 7},
+        "geometry": Polygon([(3, 0), (5, 0), (5, 2), (3, 2)]).__geo_interface__,
+    }
+    no_properties = {**feature, "properties": None}
+    result = zonal_stats(
+        [feature, no_properties],
+        np.arange(9).reshape(3, 3),
+        affine=Affine(1, 0, 0, 0, -1, 3),
+        nodata=-1,
+        stats="count mean",
+        properties_out=True,
+    )
+    assert result == [
+        {"name": "a", "count": 0, "mean": None},
+        {"count": 0, "mean": None},
+    ]
+    assert feature["properties"] == {"name": "a", "count": 7}
+
+
 def test_disjoint_zone_pixel_stats():
     array = np.arange(9).reshape(3, 3)
     transform = Affine(1, 0, 0, 0, -1, 3)
@@ -314,7 +359,7 @@ def test_add_stats():
     polygons = data_dir / "polygons.shp"
 
     def mymean(x):
-        return np.ma.mean(x)
+        return np.ma.mean(x, dtype=np.float64)
 
     stats = zonal_stats(polygons, raster, add_stats={"mymean": mymean})
     for i in range(len(stats)):
@@ -325,7 +370,7 @@ def test_add_stats_prop():
     polygons = data_dir / "polygons.shp"
 
     def mymean_prop(x, prop):
-        return np.ma.mean(x) * prop["id"]
+        return np.ma.mean(x, dtype=np.float64) * prop["id"]
 
     stats = zonal_stats(polygons, raster, add_stats={"mymean_prop": mymean_prop})
     for i in range(len(stats)):
@@ -338,7 +383,7 @@ def test_add_stats_prop_and_array():
     def mymean_prop_and_array(x, prop, rv_array):
         # confirm that the object exists and is accessible.
         assert rv_array is not None
-        return np.ma.mean(x) * prop["id"]
+        return np.ma.mean(x, dtype=np.float64) * prop["id"]
 
     stats = zonal_stats(
         polygons, raster, add_stats={"mymean_prop_and_array": mymean_prop_and_array}
@@ -379,6 +424,23 @@ def test_zone_func_has_return():
     assert stats[0]["max"] == 1
     assert stats[0]["min"] == 1
     assert stats[0]["mean"] == 1
+
+
+def test_zone_func_changes_dtype():
+    # Scaling integer pixels produces fractions that an integer sum would lose.
+    array = np.array([[1, 2], [3, -1]], dtype="int16")
+    polygon = Polygon([(0, 0), (0, 2), (2, 2), (2, 0)])
+    stats = zonal_stats(
+        polygon,
+        array,
+        affine=Affine(1, 0, 0, 0, -1, 2),
+        nodata=-1,
+        zone_func=lambda zone: zone / 10,
+        stats="mean sum",
+    )[0]
+
+    assert stats["mean"] == pytest.approx(0.2)
+    assert stats["sum"] == pytest.approx(0.6)
 
 
 def test_zone_func_good():
@@ -567,6 +629,49 @@ def test_geojson_out():
         assert "count" in feature["properties"]  # from zonal stats
 
 
+def test_properties_out():
+    polygons = data_dir / "polygons.shp"
+    rows = zonal_stats(polygons, raster, stats="count", properties_out=True)
+    assert rows == [{"id": 1, "count": 75}, {"id": 2, "count": 50}]
+
+
+def test_properties_out_no_overlap():
+    polygons = data_dir / "polygons_no_overlap.shp"
+    rows = zonal_stats(polygons, raster, stats="count", properties_out=True)
+    assert rows == [{"id": i, "count": 0} for i in range(9)]
+
+
+@pytest.mark.parametrize(
+    "properties, prefix, expected",
+    [
+        (None, None, {"count": 4}),
+        ({"name": "a", "count": 42}, None, {"name": "a", "count": 4}),
+        ({"count": 42}, "zone_", {"count": 42, "zone_count": 4}),
+    ],
+)
+def test_properties_out_keeps_input(properties, prefix, expected):
+    geometry = Polygon([[0, 0], [0, 2], [2, 2], [2, 0]]).__geo_interface__
+    feature = {"type": "Feature", "properties": properties, "geometry": geometry}
+    original = dict(properties) if properties else None
+    rows = gen_zonal_stats(
+        [feature],
+        np.ones((2, 2)),
+        affine=Affine(1, 0, 0, 0, -1, 2),
+        stats="count",
+        prefix=prefix,
+        properties_out=True,
+    )
+    assert list(rows) == [expected]
+    assert feature["properties"] == original
+
+
+def test_conflicting_output_options():
+    with pytest.raises(ValueError, match="geojson_out and properties_out"):
+        zonal_stats(
+            data_dir / "polygons.shp", raster, geojson_out=True, properties_out=True
+        )
+
+
 # do not think this is actually testing the line i wanted it to
 # since the read_features func for this data type is generating
 # the properties field
@@ -581,6 +686,21 @@ def test_geojson_out_with_no_properties():
         assert key in stats[0]["properties"]
 
     assert stats[0]["properties"]["mean"] == 34
+
+
+@pytest.mark.parametrize("properties", [{"name": "a"}, None])
+def test_geojson_out_keeps_input(properties):
+    original = {**properties} if properties else None
+    geometry = Polygon([[0, 0], [0, 2], [2, 2], [2, 0]]).__geo_interface__
+    feature = {"type": "Feature", "properties": properties, "geometry": geometry}
+    collection = {"type": "FeatureCollection", "features": [feature]}
+    kwargs = dict(affine=Affine(1, 0, 0, 0, -1, 2), stats="mean", geojson_out=True)
+
+    first = zonal_stats(collection, np.full((2, 2), 1.0), **kwargs)
+    second = zonal_stats(collection, np.full((2, 2), 20.0), **kwargs)
+    assert first[0]["properties"] == {**(original or {}), "mean": 1.0}
+    assert second[0]["properties"] == {**(original or {}), "mean": 20.0}
+    assert feature["properties"] == original
 
 
 # remove when copy_properties alias is removed
@@ -644,8 +764,25 @@ def test_geodataframe_zonal():
 
 # TODO #  gen_zonal_stats(<features_without_props>)
 # TODO #  gen_zonal_stats(stats=nodata)
-# TODO #  gen_zonal_stats(<raster with non-integer dtype>)
 # TODO #  gen_zonal_stats(transform AND affine>)
+
+
+def test_float32_accumulation():
+    # Each pixel is finite, but their sum exceeds the float32 range.
+    array = np.array([[2e38, 1e38], [1e38, -999]], dtype="float32")
+    polygon = Polygon([(0, 0), (0, 2), (2, 2), (2, 0)])
+    stats = zonal_stats(
+        polygon,
+        array,
+        affine=Affine(1, 0, 0, 0, -1, 2),
+        nodata=-999,
+        stats="mean sum std",
+    )[0]
+
+    valid = array[array != -999].astype("float64")
+    assert stats["mean"] == pytest.approx(valid.mean())
+    assert stats["sum"] == pytest.approx(valid.sum())
+    assert stats["std"] == pytest.approx(valid.std())
 
 
 @pytest.mark.parametrize("use_file", [False, True])

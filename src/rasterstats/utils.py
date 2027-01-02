@@ -111,7 +111,12 @@ def remap_categories(category_map, stats):
         except KeyError:
             return k
 
-    return {lookup(category_map, k): v for k, v in stats.items()}
+    remapped = {}
+    for k, v in stats.items():
+        name = lookup(category_map, k)
+        # several raster values can share a category name
+        remapped[name] = remapped.get(name, 0) + v
+    return remapped
 
 
 def key_assoc_val(d, func):
@@ -130,7 +135,7 @@ def boxify_points(geom, rast):
     if "Point" not in geom.geom_type:
         raise ValueError("Points or multipoints only")
 
-    buff = -0.01 * abs(min(rast.affine.a, rast.affine.e))
+    buff = -0.01 * min(abs(rast.affine.a), abs(rast.affine.e))
 
     if geom.geom_type == "Point":
         pts = [geom]

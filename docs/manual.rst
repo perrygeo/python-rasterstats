@@ -194,6 +194,23 @@ then use it in your ``zonal_stats`` call like so::
     [{'count': 75, 'mymean_prop': 14.660084635416666}, {'count': 50, 'mymean_prop': 113.2115234375}]
 
 
+Properties without geometry
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+For tabular output such as CSV, use ``properties_out=True`` to keep the
+input properties alongside the statistics without returning geometries::
+
+    >>> rows = zonal_stats("tests/data/polygons.shp",
+    ...                    "tests/data/slope.tif",
+    ...                    stats="count", properties_out=True)
+    >>> rows
+    [{'id': 1, 'count': 75}, {'id': 2, 'count': 50}]
+
+Statistics take precedence over input properties with the same name.
+Use ``prefix`` to keep both values. Choose either ``properties_out`` or
+``geojson_out`` when you need the input properties.
+
+
 GeoJSON output
 ^^^^^^^^^^^^^^
 

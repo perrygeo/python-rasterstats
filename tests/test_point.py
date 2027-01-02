@@ -131,6 +131,18 @@ def test_point_query_geojson():
         assert round(feature["properties"]["TEST"]) == 74
 
 
+@pytest.mark.parametrize("properties", [{"name": "a"}, None])
+def test_point_query_geojson_keeps_input(properties):
+    original = {**properties} if properties else None
+    geometry = {"type": "Point", "coordinates": [245309, 1000064]}
+    feature = {"type": "Feature", "properties": properties, "geometry": geometry}
+    collection = {"type": "FeatureCollection", "features": [feature]}
+    result = point_query(collection, raster, interpolate="nearest", geojson_out=True)
+    value = point_query(collection, raster, interpolate="nearest")[0]
+    assert result[0]["properties"] == {**(original or {}), "value": value}
+    assert feature["properties"] == original
+
+
 def test_point_query_nodata():
     # all nodata, on the grid
     point = "POINT(245309 1000308)"
@@ -155,6 +167,7 @@ def test_point_query_nodata():
 
 def test_geom_xys():
     from shapely.geometry import (
+        GeometryCollection,
         LineString,
         MultiLineString,
         MultiPoint,
@@ -195,6 +208,33 @@ def test_geom_xys():
 
     mpt3d = MultiPoint([(0, 0, 1), (1, 1, 2)])
     assert list(geom_xys(mpt3d)) == [(0, 0), (1, 1)]
+
+    collection = GeometryCollection([Point(0, 0), MultiPoint([(1, 1), (2, 2)])])
+    assert list(geom_xys(collection)) == [(0, 0), (1, 1), (2, 2)]
+
+    nested = GeometryCollection([GeometryCollection([MultiPoint([(3, 3)])])])
+    assert list(geom_xys(nested)) == [(3, 3)]
+
+
+def test_point_query_geometry_collection():
+    data = np.array([[1, 2], [3, 4]])
+    feature = {
+        "type": "Feature",
+        "properties": {},
+        "geometry": {
+            "type": "GeometryCollection",
+            "geometries": [
+                {"type": "Point", "coordinates": [0.5, 1.5]},
+                {
+                    "type": "MultiPoint",
+                    "coordinates": [[1.5, 1.5], [0.5, 0.5]],
+                },
+            ],
+        },
+    }
+    assert point_query(
+        [feature], data, affine=Affine(1, 0, 0, 0, -1, 2), interpolate="nearest"
+    ) == [[1, 2, 3]]
 
 
 # TODO #  gen_point_query(interpolation="fake")

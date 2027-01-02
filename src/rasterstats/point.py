@@ -1,4 +1,7 @@
+from copy import copy
+
 from numpy.ma import masked
+from shapely import get_coordinates
 from shapely.geometry import shape
 
 from rasterstats.io import DEFAULT_CHUNK_SIZE, Raster, _transform_point, read_features
@@ -68,19 +71,9 @@ def geom_xys(geom):
     """Given a shapely geometry,
     generate a flattened series of 2D points as x,y tuples
     """
-    if hasattr(geom, "geoms"):
-        geoms = geom.geoms
-    else:
-        geoms = [geom]
-
-    for g in geoms:
-        if hasattr(g, "exterior"):
-            yield from geom_xys(g.exterior)
-            for interior in g.interiors:
-                yield from geom_xys(interior)
-        else:
-            # coordinates may include Z or M values; keep only x, y
-            yield from (coord[:2] for coord in g.coords)
+    # get_coordinates visits every part of multi-part and collection
+    # geometries in order, and keeps only x, y by default
+    yield from map(tuple, get_coordinates(geom))
 
 
 def point_query(*args, **kwargs):
@@ -210,9 +203,12 @@ def gen_point_query(
                 vals = vals[0]  # flatten single-element lists
 
             if geojson_out:
-                if "properties" not in feat:
-                    feat["properties"] = {}
-                feat["properties"][property_name] = vals
+                # copy, the feature may belong to the caller
+                feat = copy(feat)
+                feat["properties"] = {
+                    **(feat.get("properties") or {}),
+                    property_name: vals,
+                }
                 yield feat
             else:
                 yield vals

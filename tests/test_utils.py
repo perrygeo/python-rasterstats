@@ -63,6 +63,12 @@ def test_remap_categories():
     assert 3 in new_stats.keys()
 
 
+def test_remap_categories_shared_name():
+    feature_stats = {41: 4, 42: 3, 43: 2, 11: 2}
+    category_map = {41: "forest", 42: "forest", 43: "forest"}
+    assert remap_categories(category_map, feature_stats) == {"forest": 9, 11: 2}
+
+
 def test_boxify_non_point():
     line = LineString([(0, 0), (1, 1)])
     with pytest.raises(ValueError):

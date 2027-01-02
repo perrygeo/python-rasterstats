@@ -1,6 +1,7 @@
 import inspect
 import sys
 import warnings
+from copy import copy
 
 import numpy as np
 from affine import Affine
@@ -78,6 +79,7 @@ def gen_zonal_stats(
     boundless=True,
     engine=None,
     chunk_size=DEFAULT_CHUNK_SIZE,
+    properties_out=False,
     **kwargs,
 ):
     """Zonal statistics of raster values aggregated to vector geometries.
@@ -165,15 +167,25 @@ def gen_zonal_stats(
         Has no effect when ``engine='fiona'`` or when ``vectors`` is not a
         file path.
 
+    properties_out: boolean
+        Include the original feature properties alongside the statistics
+        without returning the geometry (default: False). Statistics replace
+        properties with the same name. Use ``prefix`` to avoid collisions.
+        Cannot be combined with ``geojson_out``.
+
     Returns
     -------
     generator of dicts (if geojson_out is False)
         Each item corresponds to a single vector feature and
-        contains keys for each of the specified stats.
+        contains the requested stats and, if ``properties_out`` is True,
+        the original feature properties.
 
     generator of geojson features (if geojson_out is True)
         GeoJSON-like Feature as python dict
     """
+    if geojson_out and properties_out:
+        raise ValueError("geojson_out and properties_out are mutually exclusive")
+
     stats, run_count = check_stats(stats, categorical)
 
     # Handle 1.0 deprecations
@@ -239,7 +251,15 @@ def gen_zonal_stats(
                         "this may indicate a spatial referencing mismatch",
                         stacklevel=2,
                     )
-                    yield _empty_stats(stats, "" if prefix is None else prefix)
+                    feature_stats = _empty_stats(
+                        stats, "" if prefix is None else prefix
+                    )
+                    if properties_out:
+                        feature_stats = {
+                            **(feat.get("properties") or {}),
+                            **feature_stats,
+                        }
+                    yield feature_stats
                     continue
 
             fsrc = rast.read(window=window, boundless=boundless)
@@ -264,13 +284,6 @@ def gen_zonal_stats(
                 fsrc.array, mask=(source_mask | isnodata | ~rv_array)
             )
 
-            # If we're on 64 bit platform and the array is an integer type
-            # make sure we cast to 64 bit to avoid overflow for certain numpy ops
-            if sys.maxsize > 2**32 and issubclass(masked.dtype.type, np.integer):
-                accum_dtype = "int64"
-            else:
-                accum_dtype = None  # numpy default
-
             # execute zone_func on masked zone ndarray
             if zone_func is not None:
                 if not callable(zone_func):
@@ -283,6 +296,16 @@ def gen_zonal_stats(
                 # check if zone_func has return statement
                 if value is not None:
                     masked = value
+
+            # Accumulate small floats in float64 so finite pixels don't overflow
+            # when summed. Keep the original pixel dtype for custom statistics.
+            float_dtype = None
+            if np.issubdtype(masked.dtype, np.floating) and masked.dtype.itemsize < 8:
+                float_dtype = np.float64
+            if sys.maxsize > 2**32 and issubclass(masked.dtype.type, np.integer):
+                accum_dtype = "int64"
+            else:
+                accum_dtype = float_dtype
 
             if masked.compressed().size == 0:
                 feature_stats = _empty_stats(stats)
@@ -312,7 +335,7 @@ def gen_zonal_stats(
                 if "sum" in stats:
                     feature_stats["sum"] = float(masked.sum(dtype=accum_dtype))
                 if "std" in stats:
-                    feature_stats["std"] = float(masked.std())
+                    feature_stats["std"] = float(masked.std(dtype=float_dtype))
                 if "median" in stats:
                     feature_stats["median"] = float(np.median(masked.compressed()))
                 if "majority" in stats:
@@ -379,11 +402,13 @@ def gen_zonal_stats(
                     prefixed_feature_stats[newkey] = val
                 feature_stats = prefixed_feature_stats
 
+            if geojson_out or properties_out:
+                feature_stats = {**(feat.get("properties") or {}), **feature_stats}
+
             if geojson_out:
-                for key, val in feature_stats.items():
-                    if "properties" not in feat:
-                        feat["properties"] = {}
-                    feat["properties"][key] = val
+                # copy, the feature may belong to the caller
+                feat = copy(feat)
+                feat["properties"] = feature_stats
                 yield feat
             else:
                 yield feature_stats
