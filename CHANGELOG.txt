@@ -1,4 +1,5 @@
 Unreleased
+- Skip raster reads for disjoint zones when only summary statistics are needed (#108)
 - Avoid float32 overflow in zonal mean, sum and standard deviation (#215)
 - Test with pytest-xdist (#333)
 - Respect masked array pixels in zonal_stats (#334)

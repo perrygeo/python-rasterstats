@@ -8,7 +8,7 @@ from affine import Affine
 from shapely import Geometry
 from shapely.geometry import shape
 
-from rasterstats.io import DEFAULT_CHUNK_SIZE, Raster, read_features
+from rasterstats.io import DEFAULT_CHUNK_SIZE, Raster, bounds_window, read_features
 from rasterstats.utils import (
     boxify_points,
     check_stats,
@@ -54,6 +54,10 @@ def zonal_stats(*args, **kwargs):
         return [stat for stat in tqdm(stats, total=total)]
     else:
         return list(gen_zonal_stats(*args, **kwargs))
+
+
+def _empty_stats(stats, prefix=""):
+    return {f"{prefix}{stat}": 0 if stat == "count" else None for stat in stats}
 
 
 def gen_zonal_stats(
@@ -207,6 +211,21 @@ def gen_zonal_stats(
         band = band_num
 
     with Raster(raster, affine, nodata, band) as rast:
+        # A disjoint window contains only padding. Pixel counts, callbacks and
+        # mini-rasters still need the actual window and rasterized geometry.
+        skip_disjoint = (
+            boundless
+            and not (raster_out or geojson_out)
+            and add_stats is None
+            and zone_func is None
+            and "nodata" not in stats
+            and "nan" not in stats
+            and len(rast.shape) == 2
+            and rast.affine.b == rast.affine.d == 0
+            and (
+                rast.src is None or (isinstance(band, int) and band in rast.src.indexes)
+            )
+        )
         features_iter = read_features(
             vectors, layer, engine=engine, chunk_size=chunk_size
         )
@@ -218,9 +237,32 @@ def gen_zonal_stats(
             if "Point" in geom.geom_type:
                 geom = boxify_points(geom, rast)
 
-            geom_bounds = tuple(geom.bounds)
+            window = bounds_window(geom.bounds, rast.affine)
+            if skip_disjoint:
+                (top, bottom), (left, right) = window
+                height, width = rast.shape
+                if (
+                    top < bottom
+                    and left < right
+                    and (top >= height or left >= width or bottom <= 0 or right <= 0)
+                ):
+                    warnings.warn(
+                        "Geometry does not overlap with raster, "
+                        "this may indicate a spatial referencing mismatch",
+                        stacklevel=2,
+                    )
+                    feature_stats = _empty_stats(
+                        stats, "" if prefix is None else prefix
+                    )
+                    if properties_out:
+                        feature_stats = {
+                            **(feat.get("properties") or {}),
+                            **feature_stats,
+                        }
+                    yield feature_stats
+                    continue
 
-            fsrc = rast.read(bounds=geom_bounds, boundless=boundless)
+            fsrc = rast.read(window=window, boundless=boundless)
 
             # rasterized geometry
             rv_array = rasterize_geom(geom, like=fsrc, all_touched=all_touched)
@@ -266,10 +308,7 @@ def gen_zonal_stats(
                 accum_dtype = float_dtype
 
             if masked.compressed().size == 0:
-                # nothing here, fill with None and move on
-                feature_stats = {stat: None for stat in stats}
-                if "count" in stats:  # special case, zero makes sense here
-                    feature_stats["count"] = 0
+                feature_stats = _empty_stats(stats)
             else:
                 if run_count:
                     keys, counts = np.unique(masked.compressed(), return_counts=True)
